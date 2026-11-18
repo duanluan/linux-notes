@@ -71,7 +71,7 @@
 * **JetBrains 系**：Toolbox App / IntelliJ IDEA / WebStorm / PyCharm
 * **后端与系统级**：JDK / Maven (Daemon) / Gradle / Apache JMeter / Python + pipx + cnpip 切换最快 pip 镜像源 + Miniforge + uv / Rust + Cargo 换源
 * **数据库与接口工具**：JetBrains DataGrip / Navicat Premium / DBX / DBeaver Enterprise Edition / Another Redis Desktop Manager / Offset Explorer / Apifox / Apipost / Postman
-* **运维终端**：MobaXterm / WindTerm / WoTerm
+* **运维终端**：MobaXterm / WindTerm / WoTerm / Motty
 * **设计协作**：MasterGo
 
 #### 🎨 [图影音编辑](docs/zh/notes/apps/img-video-audio-edit.md)

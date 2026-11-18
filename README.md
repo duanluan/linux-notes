@@ -71,7 +71,7 @@ The notes favor commands that can be copied directly, plus short explanations fo
 * **JetBrains tools**: Toolbox App / IntelliJ IDEA / WebStorm / PyCharm
 * **Backend and system-level tooling**: JDK / Maven and Maven Daemon / Gradle / Apache JMeter / Python + pipx + cnpip + Miniforge + uv / Rust + Cargo Mirrors
 * **Database and API tooling**: JetBrains DataGrip / Navicat Premium / DBX / DBeaver Enterprise Edition / Another Redis Desktop Manager / Offset Explorer / Apifox / Apipost / Postman
-* **Terminal clients**: MobaXterm / WindTerm / WoTerm
+* **Terminal clients**: MobaXterm / WindTerm / WoTerm / Motty
 * **Design collaboration**: MasterGo
 
 #### 🎨 [Image, Video, and Audio Editing](docs/notes/apps/img-video-audio-edit.md)

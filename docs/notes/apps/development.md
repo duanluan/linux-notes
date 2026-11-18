@@ -1349,6 +1349,20 @@ WoTerm integrates the major remote communication protocols in a single client, i
 paru -S woterm-bin
 ```
 
+## Motty
+
+A desktop SSH client that puts the terminal, SFTP file panel, port forwarding, VNC/RDP remote desktops and an AI assistant in one native window. Written in Go on Viva, with no Electron, embedded browser or JavaScript layer.
+
+![](https://raw.githubusercontent.com/t8y2/motty/main/assets/readme-hero.png)
+
+[t8y2/motty - GitHub](https://github.com/t8y2/motty)
+
+```shell
+paru -S motty-bin
+```
+
+- Logs are in `~/.config/motty/logs`; an abnormal exit also leaves a `crash-*.log` there.
+
 ## MasterGo
 
 For product managers, MasterGo supports online prototype creation, live access to the latest design files, and one-click high-fidelity prototype generation. For designers, it keeps design files stored and updated in the cloud, supports real-time collaboration, and makes creative work smoother. For engineers, it provides anytime access to design files, automatically extracts annotated code, and exports sliced assets in multiple formats.

@@ -1329,6 +1329,20 @@ sudo chmod 1777 /usr/lib/windterm/temp
 paru -S woterm-bin
 ```
 
+## Motty
+
+一个桌面 SSH 客户端，把终端、SFTP 文件面板、端口转发、VNC/RDP 远程桌面和 AI 助手放在同一个原生窗口里。用 Go 和 Viva 编写，没有 Electron、内嵌浏览器和 JavaScript 层。
+
+![](https://raw.githubusercontent.com/t8y2/motty/main/assets/readme-hero.png)
+
+[t8y2/motty - GitHub](https://github.com/t8y2/motty)
+
+```shell
+paru -S motty-bin
+```
+
+- 日志在 `~/.config/motty/logs`，异常退出时该目录下会多出 `crash-*.log`。
+
 ## MasterGo
 
 对于产品经理而言，MasterGo 支持在线绘制原型，实时查看最新设计文件，一键生成高保真原型；对于设计师而言，MasterGo 支持设计文件云端存储实时更新，多人协作，创作从未如此得心应手；对于工程师而言，MasterGo 支持随时随地查看设计图，自动获取标注代码，下载多种格式切图。
