@@ -9,6 +9,12 @@ aside: false
 
 ## 2026
 
+### [Manjaro 更新后黑屏：NVIDIA 模块版本不匹配，重启前又发现 X11 会话被删](./2026-11-24-manjaro-update-black-screen-nvidia-mismatch-x11-removed.md)
+
+`2026-11-24` · Manjaro · NVIDIA · KDE · X11
+
+让 AI 助手通过 SSH 远程处理一次更新后黑屏：NVIDIA 用户态驱动和内核里的模块版本对不上，重启就能解决；重启前发现更新删掉了 plasma-x11-session，于是把 Plasma 降回 6.7.5 并固定住，重启后 X11 恢复。
+
 ### [Optimus 笔记本安装 Manjaro：黑屏、便携外屏、频繁卡死与迁移 Wayland 全记录](./2026-10-01-manjaro-install-on-an-optimus-laptop.md)
 
 `2026-10-01` · Manjaro · NVIDIA · AMD · Wayland

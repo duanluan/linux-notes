@@ -9,6 +9,12 @@ aside: false
 
 ## 2026
 
+### [Manjaro Black Screen After an Update - NVIDIA Module Version Mismatch, and an X11 Session That Was Gone Before the Reboot](./2026-11-24-manjaro-update-black-screen-nvidia-mismatch-x11-removed.md)
+
+`2026-11-24` · Manjaro · NVIDIA · KDE · X11
+
+A Plasma X11 desktop went black during a pamac update and an AI assistant fixed it over SSH: the NVIDIA user-space driver and the kernel module had different versions, which a reboot solves; before the reboot the assistant found that the update had removed the X11 session, so Plasma was put back to 6.7.5 and pinned.
+
 ### [Installing Manjaro on an Optimus Laptop - Black Screens, a Portable Monitor, Random Freezes, and the Move to Wayland](./2026-10-01-manjaro-install-on-an-optimus-laptop.md)
 
 `2026-10-01` · Manjaro · NVIDIA · AMD · Wayland
