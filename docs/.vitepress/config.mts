@@ -60,6 +60,7 @@ export default defineConfig({
                 ]
               },
               { text: '软件卸载', link: '/zh/notes/software-uninstallation.md' },
+              { text: '系统清理', link: '/zh/notes/system-cleanup.md' },
               { text: '问题解决', link: '/zh/notes/questions.md' },
               { text: '未解决 BUG', link: '/zh/notes/bug.md' },
               { text: '使用技巧', link: '/zh/notes/tips-tricks.md' }
@@ -104,6 +105,7 @@ export default defineConfig({
             ]
           },
           { text: 'Software Uninstallation', link: '/notes/software-uninstallation.md' },
+          { text: 'System Cleanup', link: '/notes/system-cleanup.md' },
           { text: 'Troubleshooting', link: '/notes/questions.md' },
           { text: 'Known Bugs', link: '/notes/bug.md' },
           { text: 'Tips & Tricks', link: '/notes/tips-tricks.md' }

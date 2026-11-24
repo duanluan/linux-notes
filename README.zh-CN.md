@@ -112,7 +112,13 @@
 * **包管理**：pacman / yay / paru
 * **专项卸载**：VMware Workstation Pro / WinBoat（容器+配置）/ Firefox 残留清理
 
-### 7. 🧩 [使用技巧](docs/zh/notes/tips-tricks.md)
+### 7. 🧹 [系统清理](docs/zh/notes/system-cleanup.md)
+* **包缓存**：`paccache` / `pacman -Sc` / `pacman -Scc`
+* **系统数据**：孤立包 / systemd 日志 / 临时文件 / 崩溃转储
+* **用户数据**：用户缓存 / 回收站 / 大文件与重复文件
+* **开发缓存**：Docker / pnpm / npm / conda / Gradle / JetBrains
+
+### 8. 🧩 [使用技巧](docs/zh/notes/tips-tricks.md)
 * Meta + 鼠标：移动/缩放窗口
 * 开机自启管理
 * 关闭动画特效

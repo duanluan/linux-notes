@@ -112,7 +112,13 @@ The notes favor commands that can be copied directly, plus short explanations fo
 * **Package Management**: pacman / yay / paru
 * **Targeted Cleanup**: VMware Workstation Pro / WinBoat (container + config) / Firefox leftovers
 
-### 7. 🧩 [Tips & Tricks](docs/notes/tips-tricks.md)
+### 7. 🧹 [System Cleanup](docs/notes/system-cleanup.md)
+* **Package cache**: `paccache` / `pacman -Sc` / `pacman -Scc`
+* **System data**: orphan packages / systemd journal / temporary files / crash dumps
+* **User data**: user cache / trash / large and duplicate files
+* **Developer caches**: Docker / pnpm / npm / conda / Gradle / JetBrains
+
+### 8. 🧩 [Tips & Tricks](docs/notes/tips-tricks.md)
 * Meta + mouse: move/zoom window
 * Auto-start management at boot
 * Turn off animation effects
