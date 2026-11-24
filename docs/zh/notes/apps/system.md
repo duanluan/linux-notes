@@ -12,12 +12,50 @@ sudo pacman -S base-devel cmake unzip
 
 ## 🔙 恢复 X11 登录选项
 
+Plasma 6.8 起只有 Wayland 会话，最后一个带 X11 会话的版本是 6.7.5，`plasma-x11-session` 和 `kwin-x11` 也已经从仓库里删掉。在 Plasma 上要继续用 X11，就得把 Plasma 留在 6.7.5，并且不让更新把它升上去。已经装着 X11 会话、Plasma 还在 6.7.5 的机器不用做第 1 步：更新之前先做第 3 步，更新把 Qt 升到 6.12 之后再做第 2 步，中间不要注销或重启。这条路径 2026-11-24 在另一台机器上完整走通过一次，重启前的校验都通过了。
+
 ```shell
-# 安装 X11 会话支持及必要的窗口管理器组件
-sudo pacman -S plasma-x11-session kwin-x11
+# 1. 把 Plasma 这一组从本地缓存降回 6.7.5（前提：缓存里还留着 6.7.5 的包）
+#    kgamma、kwin-x11 已经是 6.7.5 的机器，才需要后面那个 grep -v
+C=/var/cache/pacman/pkg
+files=$(ls $C | grep -E -- '-6\.7\.5-[0-9]+-.*(x86_64|any)\.pkg\.tar\.zst$' \
+        | grep -v -E '^(kgamma|kwin-x11)-' | sed "s#^#$C/#" | tr '\n' ' ')
+sudo pacman -U --noconfirm -- $files
+
+# 2. 缓存里的 kwin 是针对 Qt 6.11 编译的，在 Qt 6.12 下启动就退出。
+#    从 Arch 回滚归档取针对 Qt 6.12 重新编译的 4 个包，验证签名后覆盖安装
+#    （直连归档站很慢，有代理的话给 curl 加 -x http://127.0.0.1:端口）
+D=/tmp/ala-dl; mkdir -p $D
+A=https://archive.archlinux.org/packages
+for f in k/kwin/kwin-6.7.5-3-x86_64.pkg.tar.zst \
+         k/kwin-x11/kwin-x11-6.7.5-3-x86_64.pkg.tar.zst \
+         p/plasma-workspace/plasma-workspace-6.7.5-3-x86_64.pkg.tar.zst \
+         p/plasma-x11-session/plasma-x11-session-6.7.5-3-x86_64.pkg.tar.zst; do
+  curl -C - -o "$D/${f##*/}" "$A/$f"
+  curl -s -o "$D/${f##*/}.sig" "$A/$f.sig"
+done
+for s in $D/*.sig; do sudo pacman-key --verify "$s" "${s%.sig}"; done
+sudo pacman -U --noconfirm -- $D/*.pkg.tar.zst
+```
+
+```shell
+# 3. 固定住这 52 个包：先生成 IgnorePkg（忽略包列表）的几行，粘到 /etc/pacman.conf 里 #IgnorePkg   = 的下面
+pacman -Q | awk '$2 ~ /^6\.7\.5/ {print $1}' | sort | xargs -n 13 | sed 's/^/IgnorePkg = /'
+sudo nano /etc/pacman.conf
+
+# 验证：第一条应输出 52，后两条不再列出 Plasma 的包（pamac 会显示 49 ignored updates）
+pacman-conf IgnorePkg | wc -l
+checkupdates
+pamac checkupdates
 ```
 
 注销到登录界面，左下角选择`Plasma (X11)`会话后登录。
+
+- pamac 里那 49 个“已忽略的更新”不要勾选，勾了 X11 就没了。
+- `kwin_x11` 只和 Qt 6.12 匹配，Qt 再升版本后可能又起不来。
+- KDE 计划 2027 年初结束 Plasma 的 X11 会话，长期还是要迁到 Wayland。
+
+完整的排查过程、签名验证和重启后遇到的问题见 [Manjaro 更新后黑屏：NVIDIA 模块版本不匹配，重启前又发现 X11 会话被删](../../blog/2026-11-24-manjaro-update-black-screen-nvidia-mismatch-x11-removed.md)。
 
 ## 📺 显卡驱动
 
@@ -196,7 +234,7 @@ sudo nano /etc/default/earlyoom
 写入以下内容：
 
 ```bash
-# 1. 触发线：内存或 Swap 剩余 < 5%
+# 1. 触发线：内存和 Swap 剩余都 < 8%
 # 2. 必须保护 (--avoid)：
 #    - 初始化与系统总线: systemd, dbus
 #    - 显示管理器: sddm (Manjaro KDE默认), gdm, lightdm
@@ -205,7 +243,7 @@ sudo nano /etc/default/earlyoom
 #    - 包管理器 (关键!): pacman, pamac (Manjaro GUI), yay, paru (防止更新中途被杀)
 #    - 远程连接: sshd
 # 3. 优先查杀 (--prefer): 所有主流浏览器
-EARLYOOM_ARGS="-m 5 -s 5 -r 60 --avoid '^(init|systemd.*|dbus.*|sddm.*|gdm.*|lightdm.*|Xorg|Xwayland|kwin_.*|plasmashell|gnome-shell|gnome-session.*|niri|sway|hyprland|pacman|pamac.*|yay|paru|sshd)$' --prefer '^(firefox|chromium|chrome|brave|microsoft-edge-.*|vivaldi-bin|opera)$'"
+EARLYOOM_ARGS="-m 8 -s 8 -r 60 --avoid '^(init|systemd.*|dbus.*|sddm.*|gdm.*|lightdm.*|Xorg|Xwayland|kwin_.*|plasmashell|gnome-shell|gnome-session.*|niri|sway|hyprland|pacman|pamac.*|yay|paru|sshd)$' --prefer '^(firefox|chromium|chrome|brave|microsoft-edge-.*|vivaldi-bin|opera)$'"
 ```
 
 应用更改：

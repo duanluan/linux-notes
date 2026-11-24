@@ -12,12 +12,53 @@ sudo pacman -S base-devel cmake unzip
 
 ## Restore the X11 Login Option
 
+Plasma 6.8 ships Wayland sessions only; 6.7.5 is the last release with an X11 session, and `plasma-x11-session` and `kwin-x11` have been dropped from the repositories. To keep using X11 on Plasma, Plasma has to stay at 6.7.5 and updates must not be allowed to move it. On a machine that already has the X11 session and is still on Plasma 6.7.5, step 1 can be skipped: do step 3 before updating, do step 2 after an update moves Qt to 6.12, and do not log out or reboot in between. That path was run once end to end on a second machine on 2026-11-24, and the checks made before the reboot all passed.
+
 ```shell
-# install X11 session support and the required window manager components
-sudo pacman -S plasma-x11-session kwin-x11
+# 1. downgrade the Plasma set back to 6.7.5 from the local cache
+#    (this needs the 6.7.5 packages to still be in the cache; keep the grep -v only
+#     on a machine where kgamma and kwin-x11 are already at 6.7.5)
+C=/var/cache/pacman/pkg
+files=$(ls $C | grep -E -- '-6\.7\.5-[0-9]+-.*(x86_64|any)\.pkg\.tar\.zst$' \
+        | grep -v -E '^(kgamma|kwin-x11)-' | sed "s#^#$C/#" | tr '\n' ' ')
+sudo pacman -U --noconfirm -- $files
+
+# 2. the cached kwin was built against Qt 6.11 and exits as soon as it starts on Qt 6.12.
+#    Take the 4 packages that were rebuilt against Qt 6.12 from the Arch rollback archive,
+#    verify the signatures, and install them over the cached versions
+#    (the archive is very slow without a proxy; add -x http://127.0.0.1:<port> to curl if you have one)
+D=/tmp/ala-dl; mkdir -p $D
+A=https://archive.archlinux.org/packages
+for f in k/kwin/kwin-6.7.5-3-x86_64.pkg.tar.zst \
+         k/kwin-x11/kwin-x11-6.7.5-3-x86_64.pkg.tar.zst \
+         p/plasma-workspace/plasma-workspace-6.7.5-3-x86_64.pkg.tar.zst \
+         p/plasma-x11-session/plasma-x11-session-6.7.5-3-x86_64.pkg.tar.zst; do
+  curl -C - -o "$D/${f##*/}" "$A/$f"
+  curl -s -o "$D/${f##*/}.sig" "$A/$f.sig"
+done
+for s in $D/*.sig; do sudo pacman-key --verify "$s" "${s%.sig}"; done
+sudo pacman -U --noconfirm -- $D/*.pkg.tar.zst
+```
+
+```shell
+# 3. pin these 52 packages: generate the IgnorePkg lines, then paste them below #IgnorePkg   = in /etc/pacman.conf
+pacman -Q | awk '$2 ~ /^6\.7\.5/ {print $1}' | sort | xargs -n 13 | sed 's/^/IgnorePkg = /'
+sudo nano /etc/pacman.conf
+
+# verify: the first command should print 52, and the other two should no longer list the Plasma packages
+# (pamac reports 49 ignored updates)
+pacman-conf IgnorePkg | wc -l
+checkupdates
+pamac checkupdates
 ```
 
 Log out to the login screen, choose the `Plasma (X11)` session in the lower-left corner, and log in again.
+
+- Do not tick the 49 ignored updates in pamac; the moment they go in, X11 is gone.
+- `kwin_x11` only matches Qt 6.12, so a later Qt version may break it again.
+- KDE plans to end the Plasma X11 session in early 2027, so a move to Wayland is still the long-term answer.
+
+The full troubleshooting record, including signature verification and the issues seen after the reboot, is in [Manjaro Black Screen After an Update - NVIDIA Module Version Mismatch, and an X11 Session That Was Gone Before the Reboot](../../blog/2026-11-24-manjaro-update-black-screen-nvidia-mismatch-x11-removed.md).
 
 ## GPU Drivers
 
@@ -200,7 +241,7 @@ sudo nano /etc/default/earlyoom
 Add:
 
 ```bash
-# 1. trigger when free RAM or swap drops below 5%
+# 1. trigger when both free RAM and swap drop below 8%
 # 2. always protect (--avoid):
 #    - init and system bus: systemd, dbus
 #    - display managers: sddm, gdm, lightdm
@@ -209,7 +250,7 @@ Add:
 #    - package managers: pacman, pamac, yay, paru
 #    - remote access: sshd
 # 3. prefer killing (--prefer): major browsers
-EARLYOOM_ARGS="-m 5 -s 5 -r 60 --avoid '^(init|systemd.*|dbus.*|sddm.*|gdm.*|lightdm.*|Xorg|Xwayland|kwin_.*|plasmashell|gnome-shell|gnome-session.*|niri|sway|hyprland|pacman|pamac.*|yay|paru|sshd)$' --prefer '^(firefox|chromium|chrome|brave|microsoft-edge-.*|vivaldi-bin|opera)$'"
+EARLYOOM_ARGS="-m 8 -s 8 -r 60 --avoid '^(init|systemd.*|dbus.*|sddm.*|gdm.*|lightdm.*|Xorg|Xwayland|kwin_.*|plasmashell|gnome-shell|gnome-session.*|niri|sway|hyprland|pacman|pamac.*|yay|paru|sshd)$' --prefer '^(firefox|chromium|chrome|brave|microsoft-edge-.*|vivaldi-bin|opera)$'"
 ```
 
 Apply the changes:
