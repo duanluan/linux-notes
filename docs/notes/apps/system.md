@@ -396,6 +396,43 @@ patch:
   punctuator/digit_separators: ""
 ```
 
+#### Patching punctuation: `__patch` merges, a plain path replaces
+
+Do not write `punctuator/full_shape:` followed by a couple of entries. That
+replaces the whole table and drops the dozens of existing mappings, so in
+Chinese mode the comma and period turn into the English `,` and `.`. To change
+only a few entries (for example, corner quotes `「」『』` instead of curly ones),
+merge with `__patch`:
+
+```yaml
+  punctuator:
+    __patch:
+      full_shape:
+        '"': {pair: ["「", "」"]}
+        "'": {pair: ["『", "』"]}
+      half_shape:
+        '"': {pair: ["「", "」"]}
+        "'": {pair: ["『", "』"]}
+```
+
+After editing, delete `~/.local/share/fcitx5/rime/build/` to redeploy, then
+check that `build/double_pinyin_flypy.schema.yaml` still lists `,` and `?`
+under `full_shape`.
+
+#### Do not add grammar to translators by hand
+
+Just fill in the `grammar:` parameters. Do not create
+`double_pinyin_flypy.custom.yaml` that pushes `grammar` into
+`engine/translators`. Doing so logs `error creating translator: 'grammar'` and
+the model stops working. librime loads
+`/usr/lib/rime-plugins/librime-octagram.so` by itself (the Arch librime package
+already builds `plugins` into the default module set), and the `grammar`
+component attaches on its own.
+
+To tell whether the model is loaded, check memory:
+`ps -o pid,rss,comm -p $(pgrep fcitx5)`. With the 372 MB `.gram` loaded fcitx5
+stays above 800 MB; a hundred-odd MB means the model was not read.
+
 ### Option 3: [Wanxiang Pinyin](https://github.com/amzxyz/rime_wanxiang)
 
 Method 1:

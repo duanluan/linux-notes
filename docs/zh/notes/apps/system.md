@@ -389,6 +389,29 @@ patch:
   punctuator/digit_separators: ""
 ```
 
+#### 改标点：`__patch` 是合并，直接写路径是替换
+
+`punctuator/full_shape`、`half_shape` 这类字典不要写成 `punctuator/full_shape:` 再加几行，那样会把整张表换掉，`，。？！` 等几十条映射全丢，中文状态下逗号句号就变成英文的 `,` `.`。只改其中几条（比如中文引号换成直角引号 `「」『』`）要用 `__patch` 合并：
+
+```yaml
+  punctuator:
+    __patch:
+      full_shape:
+        '"': {pair: ["「", "」"]}
+        "'": {pair: ["『", "』"]}
+      half_shape:
+        '"': {pair: ["「", "」"]}
+        "'": {pair: ["『", "』"]}
+```
+
+改完删掉 `~/.local/share/fcitx5/rime/build/` 重新部署，再检查 `build/double_pinyin_flypy.schema.yaml` 的 `full_shape` 里 `,` `?` 这些条目还在。
+
+#### 不要把 grammar 手动加进 translators
+
+`grammar:` 段只填参数就好，不要建 `double_pinyin_flypy.custom.yaml` 往 `engine/translators` 里塞 `grammar`。加了会报 `error creating translator: 'grammar'`，模型反而不能用。`/usr/lib/rime-plugins/librime-octagram.so` 由 librime 自己加载（Arch 的 librime 包已经把 `plugins` 编进默认模块），`grammar` 组件会自己挂上。
+
+判断模型有没有读进去看内存：`ps -o pid,rss,comm -p $(pgrep fcitx5)`。载入 372 MB 的 `.gram` 之后 fcitx5 常驻 800 MB 以上；只有一百多 MB 说明模型没读。
+
 ### 方案三：[万象拼音](https://github.com/amzxyz/rime_wanxiang)
 
 安装方式一：
