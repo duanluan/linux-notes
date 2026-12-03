@@ -12,7 +12,7 @@ sudo pacman -S base-devel cmake unzip
 
 ## Restore the X11 Login Option
 
-Plasma 6.8 ships Wayland sessions only; 6.7.5 is the last release with an X11 session, and `plasma-x11-session` and `kwin-x11` have been dropped from the repositories. To keep using X11 on Plasma, Plasma has to stay at 6.7.5 and updates must not be allowed to move it. On a machine that already has the X11 session and is still on Plasma 6.7.5, step 1 can be skipped: do step 3 before updating, do step 2 after an update moves Qt to 6.12, and do not log out or reboot in between. That path was run once end to end on a second machine on 2026-11-24, and the checks made before the reboot all passed.
+Plasma 6.8 ships Wayland sessions only; 6.7.5 is the last release with an X11 session, and `plasma-x11-session` and `kwin-x11` have been dropped from the repositories. To keep using X11 on Plasma, Plasma has to stay at 6.7.5 and updates must not be allowed to move it. On a machine that already has the X11 session and is still on Plasma 6.7.5, step 1 can be skipped: do step 3 before updating, do step 2 after an update moves Qt to 6.12, and do not log out or reboot in between. Run the check below after every update, to make sure no package was missed.
 
 ```shell
 # 1. downgrade the Plasma set back to 6.7.5 from the local cache
@@ -41,12 +41,24 @@ sudo pacman -U --noconfirm -- $D/*.pkg.tar.zst
 ```
 
 ```shell
-# 3. pin these 52 packages: generate the IgnorePkg lines, then paste them below #IgnorePkg   = in /etc/pacman.conf
-pacman -Q | awk '$2 ~ /^6\.7\.5/ {print $1}' | sort | xargs -n 13 | sed 's/^/IgnorePkg = /'
+# 3. pin the Plasma set so that updates cannot move it.
+#    Generate the IgnorePkg lines first, then paste them below #IgnorePkg   = in /etc/pacman.conf.
+#    Strip the epoch prefix from the version first (the 1: in 1:6.7.5-1),
+#    otherwise packages with such a prefix are missed (bluedevil, print-manager, and spectacle, for one).
+#    Packages that use Plasma libraries but have a completely different version (fcitx5-configtool, for one)
+#    are not picked up either; add a line for them by hand
+pacman -Q | awk '{v=$2; sub(/^[0-9]+:/, "", v)} v ~ /^6\.7\.5/ {print $1}' | sort | xargs -n 13 | sed 's/^/IgnorePkg = /'
 sudo nano /etc/pacman.conf
 
-# verify: the first command should print 52, and the other two should no longer list the Plasma packages
-# (pamac reports 49 ignored updates)
+# Packages that depend on the ones above, are not pinned themselves, and have an update waiting:
+# their new versions may be built against the new Plasma and may then lack libraries or fail to start.
+# The conservative move is to add every one of them to the ignore list; if you would rather not pin
+# them all, leave them alone and use the check below after the update to pin only the ones that break.
+# No output means nothing to add
+checkupdates | awk '{print $1}' | grep -x -F -f <(pacman-conf IgnorePkg | xargs -r -n1 pactree -r -u | sort -u)
+
+# verify: the first command prints the number of pinned packages, and the other two no longer
+# list the Plasma packages (pamac lists the pinned packages that have updates as ignored updates)
 pacman-conf IgnorePkg | wc -l
 checkupdates
 pamac checkupdates
@@ -54,9 +66,27 @@ pamac checkupdates
 
 Log out to the login screen, choose the `Plasma (X11)` session in the lower-left corner, and log in again.
 
-- Do not tick the 49 ignored updates in pamac; the moment they go in, X11 is gone.
+- Do not tick the ignored updates in pamac; the moment they go in, X11 is gone.
 - `kwin_x11` only matches Qt 6.12, so a later Qt version may break it again.
 - KDE plans to end the Plasma X11 session in early 2027, so a move to Wayland is still the long-term answer.
+
+After every update, and before logging out or rebooting, run the check below once. It selects the packages that depend on a pinned package without being pinned themselves and runs `ldd -r` over their programs and libraries, looking for missing libraries and unresolved symbols. No output is what you want. If there is output, use `pacman -Qo <path>` to see which package the file belongs to first. For a Plasma or KDE package (one that reports a missing `libPlasma.so.8`, for example), the package was upgraded to a build made against the new Plasma: downgrade it from the cache (`sudo pacman -U /var/cache/pacman/pkg/<name>-<old version>-x86_64.pkg.tar.zst`) and add its name to `IgnorePkg`. A missing optional dependency can be ignored. `pactree` is in `pacman-contrib`, like `checkupdates`.
+
+```shell
+pacman-conf IgnorePkg | xargs -r -n1 pactree -r -u | sort -u | grep -v -x -F -f <(pacman-conf IgnorePkg) > /var/tmp/pinned-others.txt
+xargs -a /var/tmp/pinned-others.txt -r pacman -Qlq -- | grep -v '/$' | tr '\n' '\0' | xargs -0 -P8 -n1 bash -c '[ -f "$1" ] && head -c4 "$1" | grep -q -a -F "$(printf "\177ELF")" && ldd -r "$1" 2>&1 | grep -E "not found|undefined symbol" | sed "s|^|$1 :: |"; true' _
+```
+
+Two things to know about this check:
+
+- It only knows about dependencies declared in the package metadata. A package that uses Plasma libraries without declaring a dependency on them (`fcitx5-configtool`, for one) is not found; only the manual additions of step 3 cover those.
+- A missing optional dependency (a thumbnail plugin lacking `libappimage`, for example) can be ignored; it has nothing to do with X11.
+
+The pinned packages themselves are outside this check. After a Qt upgrade, look separately at whether `kwin_x11` still loads; the result should be 0:
+
+```shell
+ldd -r /usr/lib/libkwin-x11.so.6 | grep -c "undefined symbol"
+```
 
 The full troubleshooting record, including signature verification and the issues seen after the reboot, is in [Manjaro Black Screen After an Update - NVIDIA Module Version Mismatch, and an X11 Session That Was Gone Before the Reboot](../../blog/2026-11-24-manjaro-update-black-screen-nvidia-mismatch-x11-removed.md).
 

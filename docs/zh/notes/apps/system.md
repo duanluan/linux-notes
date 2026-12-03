@@ -12,7 +12,7 @@ sudo pacman -S base-devel cmake unzip
 
 ## 🔙 恢复 X11 登录选项
 
-Plasma 6.8 起只有 Wayland 会话，最后一个带 X11 会话的版本是 6.7.5，`plasma-x11-session` 和 `kwin-x11` 也已经从仓库里删掉。在 Plasma 上要继续用 X11，就得把 Plasma 留在 6.7.5，并且不让更新把它升上去。已经装着 X11 会话、Plasma 还在 6.7.5 的机器不用做第 1 步：更新之前先做第 3 步，更新把 Qt 升到 6.12 之后再做第 2 步，中间不要注销或重启。这条路径 2026-11-24 在另一台机器上完整走通过一次，重启前的校验都通过了。
+Plasma 6.8 起只有 Wayland 会话，最后一个带 X11 会话的版本是 6.7.5，`plasma-x11-session` 和 `kwin-x11` 也已经从仓库里删掉。在 Plasma 上要继续用 X11，就得把 Plasma 留在 6.7.5，并且不让更新把它升上去。已经装着 X11 会话、Plasma 还在 6.7.5 的机器不用做第 1 步：更新之前先做第 3 步，更新把 Qt 升到 6.12 之后再做第 2 步，中间不要注销或重启。每次更新完都要跑一遍下文的检查，确认没有漏掉的包。
 
 ```shell
 # 1. 把 Plasma 这一组从本地缓存降回 6.7.5（前提：缓存里还留着 6.7.5 的包）
@@ -39,11 +39,22 @@ sudo pacman -U --noconfirm -- $D/*.pkg.tar.zst
 ```
 
 ```shell
-# 3. 固定住这 52 个包：先生成 IgnorePkg（忽略包列表）的几行，粘到 /etc/pacman.conf 里 #IgnorePkg   = 的下面
-pacman -Q | awk '$2 ~ /^6\.7\.5/ {print $1}' | sort | xargs -n 13 | sed 's/^/IgnorePkg = /'
+# 3. 固定住 Plasma 这一组，不让更新把它升上去。
+#    先生成 IgnorePkg（忽略包列表）的几行，粘到 /etc/pacman.conf 里 #IgnorePkg   = 的下面。
+#    版本号前面的“纪元”前缀（1:6.7.5-1 里的“1:”）要先去掉再比较，
+#    不然版本号带这种前缀的包会被漏掉（如 bluedevil、print-manager、spectacle）。
+#    版本号完全不同、又确实用到 Plasma 库的包（比如 fcitx5-configtool）也取不到，要手工补一行
+pacman -Q | awk '{v=$2; sub(/^[0-9]+:/, "", v)} v ~ /^6\.7\.5/ {print $1}' | sort | xargs -n 13 | sed 's/^/IgnorePkg = /'
 sudo nano /etc/pacman.conf
 
-# 验证：第一条应输出 52，后两条不再列出 Plasma 的包（pamac 会显示 49 ignored updates）
+# 依赖上面这些包、自己却没被固定的包，看看有没有待升级的：
+# 它们的新版本可能是按新版 Plasma 编译的，装上之后可能缺库或者起不来。
+# 保守做法是把有升级的都加进忽略列表；不想全部固定，就先不动，更新后用下文的检查
+# 找出真的坏掉的包再固定。没有输出就不用加
+checkupdates | awk '{print $1}' | grep -x -F -f <(pacman-conf IgnorePkg | xargs -r -n1 pactree -r -u | sort -u)
+
+# 验证：第一条输出被固定的包的个数，后两条不再列出 Plasma 的包
+#      （pamac 会把被固定又有新版本的包列为 ignored updates）
 pacman-conf IgnorePkg | wc -l
 checkupdates
 pamac checkupdates
@@ -51,9 +62,27 @@ pamac checkupdates
 
 注销到登录界面，左下角选择`Plasma (X11)`会话后登录。
 
-- pamac 里那 49 个“已忽略的更新”不要勾选，勾了 X11 就没了。
+- pamac 里那些“已忽略的更新”不要勾选，勾了 X11 就没了。
 - `kwin_x11` 只和 Qt 6.12 匹配，Qt 再升版本后可能又起不来。
 - KDE 计划 2027 年初结束 Plasma 的 X11 会话，长期还是要迁到 Wayland。
+
+每次更新之后、注销或者重启之前，再跑一遍下面的检查。它找的是依赖被固定包、自己却没被固定的包，用 `ldd -r` 查这些包里的程序和库有没有缺库、有没有未解析的符号。没有输出最好；有输出的话先用 `pacman -Qo 文件路径` 看它属于哪个包。属于 Plasma 或 KDE 的（比如报缺 `libPlasma.so.8`），说明这个包被升到了按新版 Plasma 编译的版本，要从缓存降回旧版本（`sudo pacman -U /var/cache/pacman/pkg/包名-旧版本-x86_64.pkg.tar.zst`），再把包名加进 `IgnorePkg`。只是缺可选依赖的可以不管。`pactree` 和 `checkupdates` 一样在 `pacman-contrib` 里。
+
+```shell
+pacman-conf IgnorePkg | xargs -r -n1 pactree -r -u | sort -u | grep -v -x -F -f <(pacman-conf IgnorePkg) > /var/tmp/pinned-others.txt
+xargs -a /var/tmp/pinned-others.txt -r pacman -Qlq -- | grep -v '/$' | tr '\n' '\0' | xargs -0 -P8 -n1 bash -c '[ -f "$1" ] && head -c4 "$1" | grep -q -a -F "$(printf "\177ELF")" && ldd -r "$1" 2>&1 | grep -E "not found|undefined symbol" | sed "s|^|$1 :: |"; true' _
+```
+
+这条检查有两个要知道的地方：
+
+- 它只认包信息里声明了的依赖。不声明依赖、却用了 Plasma 库的包（如 `fcitx5-configtool`）查不到，只能靠第 3 步的手工补充。
+- 报缺可选依赖的（如缩略图插件缺 `libappimage`）可以不管，和 X11 无关。
+
+被固定的包自己也不在检查范围里。Qt 升级之后，单独看一眼 `kwin_x11` 还能不能加载，结果应为 0：
+
+```shell
+ldd -r /usr/lib/libkwin-x11.so.6 | grep -c "undefined symbol"
+```
 
 完整的排查过程、签名验证和重启后遇到的问题见 [Manjaro 更新后黑屏：NVIDIA 模块版本不匹配，重启前又发现 X11 会话被删](../../blog/2026-11-24-manjaro-update-black-screen-nvidia-mismatch-x11-removed.md)。
 
