@@ -49,7 +49,7 @@ The notes favor commands that can be copied directly, plus short explanations fo
 * **Fonts and browsers**: Fonts / Microsoft Edge / Google Chrome / Thorium / Tor Browser
 
 #### 🔧 [Tools and Productivity](docs/notes/apps/tool.md)
-* **Networking and proxy**: FlClash / Clash Verge / Clash Party / Stelliberty / Clash Mi / Koala Clash / Brook / proxychains / EasyTier / cpolar / ngrok
+* **Networking and proxy**: FlClash / Clash Verge / Clash Party / Stelliberty / Clash Mi / Koala Clash / Hysteria2 / proxychains / EasyTier / cpolar / ngrok
 * **Connectivity checks**: `nc`
 * **Virtualization and compatibility**: VMware / VirtualBox / Docker (Buildx, Compose, Portainer) / WinBoat / xDroid / Wine / Proton-GE / Wine Runner
 * **Writing, knowledge, and utility tools**: Sublime Text / EmEditor / Typora / Obsidian / Pandoc / XMind / Draw.io / XnView MP / uTools / Rubick / KeePassXC / FSearch / AnyTXT Searcher

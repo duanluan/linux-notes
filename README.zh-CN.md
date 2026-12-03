@@ -49,7 +49,7 @@
 * **字体 & 浏览器**：字体 / Microsoft Edge / Google Chrome / Thorium / Tor Browser
 
 #### 🔧 [工具与生产力](docs/zh/notes/apps/tool.md)
-* **网络与代理**：FlClash / Clash Verge / Clash Party / Stelliberty / Clash Mi / Koala Clash / Brook / proxychains / EasyTier / cpolar / ngrok
+* **网络与代理**：FlClash / Clash Verge / Clash Party / Stelliberty / Clash Mi / Koala Clash / Hysteria2 / proxychains / EasyTier / cpolar / ngrok
 * **连通性检查**：`nc` TCP 与 UDP 测试
 * **虚拟化与兼容**：VMware / VirtualBox / Docker（Buildx/Compose/Portainer）/ WinBoat / xDroid / Wine / Proton-GE / Wine 运行器
 * **效率办公**：Sublime Text / EmEditor / Typora / Obsidian / Pandoc / XMind / Draw.io / XnView MP / uTools / Rubick / KeePassXC / FSearch / AnyTXT Searcher

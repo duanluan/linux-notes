@@ -138,81 +138,147 @@ nc -luv 127.0.0.1 9001
 echo "hello udp" | nc -u -w 1 127.0.0.1 9001
 ```
 
-## Brook
+## Hysteria2
 
-A cross-platform programmable networking tool that can also be used as a proxy.
+A QUIC-based proxy tool. With its Brutal congestion control it stays fast and stable on lossy international links, unlike TCP-based proxies.
 
-[Brook](https://www.txthinking.com/brook.html)
+[Hysteria](https://github.com/HyNetworks/hysteria)
 
 ```shell
 # option 1: temporary proxy env vars
 $ export http_proxy=127.0.0.1:7897
 $ export https_proxy=127.0.0.1:7897
 # option 2: prefix commands with proxychains -q
-
-# install brook through nami
-$ bash <(curl https://bash.ooo/nami.sh)
-$ nami install brook
 ```
 
-- Server:
+- Server
 
   ```shell
-  $ nano brook-server.sh
-  
-  #!/bin/bash
-  pkill -f "brook wsserver"
-  sleep 1
-  # -l listens on the port, -p is the password
-  nohup brook wsserver -l :9999 -p 123456 > /dev/null &
-  
-  $ chmod +x brook-server.sh
-  $ ./brook-server.sh
+  # the official script installs the binary and sets up the systemd service hysteria-server.service
+  $ bash <(curl -fsSL https://get.hy2.sh/)
+  # uninstall
+  $ bash <(curl -fsSL https://get.hy2.sh/) --remove
+
+  # self-signed certificate: it must contain a SAN, a bare CN fails TLS verification
+  $ openssl req -x509 -nodes -newkey rsa:2048 -days 3650 \
+      -keyout /etc/hysteria/server.key -out /etc/hysteria/server.crt \
+      -subj "/CN=www.bing.com" -addext "subjectAltName=DNS:www.bing.com"
+
+  # the script only generates a sample config; write /etc/hysteria/config.yaml yourself
+  $ nano /etc/hysteria/config.yaml
   ```
 
-- Client:
+  ```yaml
+  # listens on UDP 443 by default
+  listen: :443
+
+  tls:
+    cert: /etc/hysteria/server.crt
+    key: /etc/hysteria/server.key
+
+  auth:
+    type: password
+    password: use-a-strong-password
+
+  obfs:
+    type: salamander
+    salamander:
+      password: use-an-obfs-password
+
+  quic:
+    # on links that drop large UDP packets (1300+ bytes), disabling path MTU discovery
+    # pins packets at 1200 and greatly improves handshake success
+    disablePathMTUDiscovery: true
+
+  masquerade:
+    # masquerading: makes plain HTTP requests on 443 get a normal-website-like response; delete the whole block if you don't need it
+    type: proxy
+    proxy:
+      url: https://news.ycombinator.com/
+      rewriteHost: true
+  ```
 
   ```shell
-  # create the brook helper script
-  $ mkdir -p ~/.local/bin
-  $ nano ~/.local/bin/brook.service.sh
-  
-  #!/bin/bash
-  pids=$(ps aux | grep '[b]rook wsclient' | awk '{print $2}')
-  if [ -n "$pids" ]; then
-    for pid in $pids; do
-      echo "Stopping brook wsclient process (PID: $pid)"
-      kill "$pid"
-    done
-  else
-    echo "No brook wsclient process found"
-  fi
-  /home/duanluan/.nami/bin/brook wsclient -s 1.2.3.4:9999 -p 123456 --socks5 127.0.0.1:1080
-  
-  
-  $ mkdir -p ~/.local/state/brook
-  $ mkdir -p ~/.config/systemd/user
-  $ nano ~/.config/systemd/user/brook.service
-  
-  [Unit]
-  Description=A cross-platform programmable network tool.
-  After=network.target
-  
-  [Service]
-  ExecStart=/bin/bash %h/.local/bin/brook.service.sh
-  Restart=always
-  RestartSec=5
-  StandardOutput=null
-  StandardError=null
-  
-  [Install]
-  WantedBy=graphical-session.target
-  
-  $ systemctl --user daemon-reload
-  $ systemctl --user enable brook
-  $ systemctl --user start brook
-  $ systemctl --user status brook
+  $ systemctl enable --now hysteria-server.service
+  $ systemctl restart hysteria-server.service    # after every config change
+  $ journalctl --no-pager -e -u hysteria-server.service
   ```
+
+- Client
+
+  Normally you don't run a standalone client — just add the node to Clash Party (see below). Minimal config for running it standalone:
+
+  ```yaml
+  # config.yaml
+  server: 1.2.3.4:443
+  auth: use-the-server-password
+
+  tls:
+    sni: www.bing.com        # must match the CN/SAN in the certificate
+    insecure: true           # required for a self-signed certificate; without it the standard check fails before pinSHA256 is ever consulted
+    pinSHA256: cert-fingerprint   # hex of sha256 over the raw certificate bytes; colons optional
+
+  obfs:
+    type: salamander
+    salamander:
+      password: use-an-obfs-password
+
+  bandwidth:
+    up: 20 mbps
+    down: 100 mbps           # set what the link actually delivers; a higher value is slower
+
+  quic:
+    disablePathMTUDiscovery: true
+
+  socks5:
+    listen: 127.0.0.1:1082
+  ```
+
+  ```shell
+  # how to get the certificate fingerprint
+  $ openssl x509 -noout -fingerprint -sha256 -in /etc/hysteria/server.crt
+  ```
+
+  - With `pinSHA256` but without `insecure: true`, a self-signed certificate fails first with `x509: certificate signed by unknown authority` and pin checking never runs.
+
+- Adding the node to Clash Party (other Clash clients are similar)
+
+  A remote subscription overwrites manually added nodes on every update, so inject the node with a JavaScript override instead (UI labels quoted from the Chinese version of Clash Party):
+
+  ```js
+  function main(config) {
+    const name = "🏠自建-HY2";
+    config.proxies = config.proxies || [];
+    config.proxies.push({
+      name: name,
+      type: "hysteria2",
+      server: "1.2.3.4",
+      port: 443,
+      password: "use-the-server-password",
+      sni: "www.bing.com",
+      fingerprint: "cert-fingerprint",   // certificate pinning, same role as pinSHA256 in the client config, computed the same way as above
+      obfs: "salamander",
+      "obfs-password": "use-an-obfs-password",
+      up: "20 Mbps",
+      down: "100 Mbps",
+    });
+    // prepend the node to every proxy group
+    for (const group of config["proxy-groups"] || []) {
+      group.proxies = [name].concat(group.proxies || []);
+    }
+    return config;
+  }
+  ```
+
+  1. Left menu `覆写` (Overrides) → `新建` (New) → `新建 JavaScript`, any name, paste the script above and save;
+  2. Left `配置` (Profiles) → right-click the subscription card → `编辑信息` (Edit Info) → `添加覆写` (Add Override) → pick the override → save; turn on `全局启用` (Enable Globally) on the override card to apply it to all subscriptions;
+  3. Left `代理` (Proxies), select `🏠自建-HY2` in a proxy group, click it to run a latency test;
+  4. No red errors on the `日志` (Logs) page and a latency value means it works. If the log reports a TLS or fingerprint error, replace the `fingerprint` line with `"skip-cert-verify": true` for now.
+
+- Pitfalls hit along the way
+  - A certificate with a bare CN and no SAN is rejected by Go's TLS verification and the handshake fails outright.
+  - `bandwidth.down` is not "the higher the better": 100 mbps measured best, 150 mbps was actually slower.
+  - On links with heavy UDP loss the handshake occasionally times out — the client just retries; during evening peak hours loss gets much worse and speed drops.
 
 ## Wine
 

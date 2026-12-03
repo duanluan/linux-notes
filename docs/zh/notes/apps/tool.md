@@ -136,86 +136,146 @@ nc -luv 127.0.0.1 9001
 echo "hello udp" | nc -u -w 1 127.0.0.1 9001
 ```
 
-## Brook
+## Hysteria2
 
-跨平台可编程网络工具，可用于代理。
+基于 QUIC 的代理工具，配合 Brutal 拥塞控制，在丢包高的国际线路上比走 TCP 的代理快且稳。
 
-[Brook](https://www.txthinking.com/brook.html)
+[Hysteria](https://github.com/HyNetworks/hysteria)
 
 ```shell
 # 方式一：临时设置代理
 $ export http_proxy=127.0.0.1:7897
 $ export https_proxy=127.0.0.1:7897
 # 方式二：使用 proxychains -q 开头
-
-# 使用 nami 安装 brook
-$ bash <(curl https://bash.ooo/nami.sh)
-$ nami install brook
 ```
 
 - 服务端
+
   ```shell
-  $ nano brook-server.sh
-  
-  #!/bin/bash
-  pkill -f "brook wsserver"
-  sleep 1
-  # -l 端口号 -p 密码
-  nohup brook wsserver -l :9999 -p 123456 > /dev/null &
-  
-  $ chmod +x brook-server.sh
-  $ ./brook-server.sh
+  # 官方脚本安装二进制，并配置 systemd 服务 hysteria-server.service
+  $ bash <(curl -fsSL https://get.hy2.sh/)
+  # 卸载
+  $ bash <(curl -fsSL https://get.hy2.sh/) --remove
+
+  # 生成自签证书：证书里必须带 SAN，只写 CN 过不了 TLS 校验
+  $ openssl req -x509 -nodes -newkey rsa:2048 -days 3650 \
+      -keyout /etc/hysteria/server.key -out /etc/hysteria/server.crt \
+      -subj "/CN=www.bing.com" -addext "subjectAltName=DNS:www.bing.com"
+
+  # 装完只生成示例配置，要自己写 /etc/hysteria/config.yaml
+  $ nano /etc/hysteria/config.yaml
+  ```
+
+  ```yaml
+  # 默认监听 UDP 443
+  listen: :443
+
+  tls:
+    cert: /etc/hysteria/server.crt
+    key: /etc/hysteria/server.key
+
+  auth:
+    type: password
+    password: 改成强密码
+
+  obfs:
+    type: salamander
+    salamander:
+      password: 改成混淆密码
+
+  quic:
+    # 线路丢 UDP 大包（1300 字节以上）时，关掉路径 MTU 探测、把包固定在 1200，握手成功率明显变好
+    disablePathMTUDiscovery: true
+
+  masquerade:
+    # 伪装：让 443 上的普通 HTTP 请求得到像正常网站一样的响应；不需要可整段删掉
+    type: proxy
+    proxy:
+      url: https://news.ycombinator.com/
+      rewriteHost: true
+  ```
+
+  ```shell
+  $ systemctl enable --now hysteria-server.service
+  $ systemctl restart hysteria-server.service    # 每次改完配置执行
+  $ journalctl --no-pager -e -u hysteria-server.service
   ```
 
 - 客户端
 
-  ```shell
-  # 创建 brook 脚本，自定义目录
-  $ mkdir -p ~/.local/bin
-  $ nano ~/.local/bin/brook.service.sh
-  
-  #!/bin/bash
-  # 查找包含 'brook wsclient' 的进程，并获取 PID
-  pids=$(ps aux | grep '[b]rook wsclient' | awk '{print $2}')
-  # 判断是否找到了 PID
-  if [ -n "$pids" ]; then
-    for pid in $pids; do
-      echo "正在终止 brook wsclient 进程 (PID: $pid)"
-      kill "$pid"
-    done
-  else
-    echo "没有找到 brook wsclient 进程"
-  fi
-  # 启动 brook，具体命令看官方文档
-  /home/duanluan/.nami/bin/brook wsclient -s 1.2.3.4:9999 -p 123456 --socks5 127.0.0.1:1080
-  
-  
-  $ mkdir -p ~/.local/state/brook
-  $ mkdir -p ~/.config/systemd/user
-  # 将 brook 脚本创建为 systemd 服务
-  $ nano ~/.config/systemd/user/brook.service
-  
-  [Unit]
-  Description=A cross-platform programmable network tool.
-  After=network.target
-  
-  [Service]
-  ExecStart=/bin/bash %h/.local/bin/brook.service.sh
-  Restart=always
-  RestartSec=5
-  #StandardOutput=file:%h/.local/state/brook/brook.log
-  #StandardError=file:%h/.local/state/brook/brook_error.log
-  StandardOutput=null
-  StandardError=null
-  
-  [Install]
-  WantedBy=graphical-session.target
-  
-  $ systemctl --user daemon-reload
-  $ systemctl --user enable brook
-  $ systemctl --user start brook
-  $ systemctl --user status brook
+  平时不用单独跑客户端，把节点加进 Clash Party 即可（见下）。单独跑时的最小配置：
+
+  ```yaml
+  # config.yaml
+  server: 1.2.3.4:443
+  auth: 改成服务端密码
+
+  tls:
+    sni: www.bing.com        # 和证书里的 CN、SAN 一致
+    insecure: true           # 自签证书必须；少了它标准校验先失败，走不到 pinSHA256
+    pinSHA256: 改成证书指纹   # 证书原始字节 sha256 的十六进制，冒号可带可不带
+
+  obfs:
+    type: salamander
+    salamander:
+      password: 改成混淆密码
+
+  bandwidth:
+    up: 20 mbps
+    down: 100 mbps           # 按线路实测填，填大了反而掉速
+
+  quic:
+    disablePathMTUDiscovery: true
+
+  socks5:
+    listen: 127.0.0.1:1082
   ```
+
+  ```shell
+  # 证书指纹取法
+  $ openssl x509 -noout -fingerprint -sha256 -in /etc/hysteria/server.crt
+  ```
+
+  - 只写 `pinSHA256` 不写 `insecure: true` 时，自签证书会先报 `x509: certificate signed by unknown authority`，走不到 pin 校验。
+
+- 添加到 Clash Party（以它为例，其他 Clash 客户端同理）
+
+  远程订阅每次更新会覆盖手动加的节点，所以用 JavaScript 覆写把节点注入订阅：
+
+  ```js
+  function main(config) {
+    const name = "🏠自建-HY2";
+    config.proxies = config.proxies || [];
+    config.proxies.push({
+      name: name,
+      type: "hysteria2",
+      server: "1.2.3.4",
+      port: 443,
+      password: "改成服务端密码",
+      sni: "www.bing.com",
+      fingerprint: "改成证书指纹",   // 证书锁定，作用等同客户端的 pinSHA256，取法见上
+      obfs: "salamander",
+      "obfs-password": "改成混淆密码",
+      up: "20 Mbps",
+      down: "100 Mbps",
+    });
+    // 把节点加到每个代理组的最前面
+    for (const group of config["proxy-groups"] || []) {
+      group.proxies = [name].concat(group.proxies || []);
+    }
+    return config;
+  }
+  ```
+
+  1. 左侧菜单`覆写`→`新建`→`新建 JavaScript`，名称随意，粘贴上面的脚本后保存；
+  2. 左侧`配置`→在订阅卡片上右键→`编辑信息`→点`添加覆写`→选刚建的覆写→保存；覆写卡片上开`全局启用`可对所有订阅生效；
+  3. 左侧`代理`，在代理组里选`🏠自建-HY2`，点一下测延迟；
+  4. `日志`页没有红色报错、延迟有数值就通了。若日志报 TLS 或 fingerprint 相关的错，把脚本里 `fingerprint` 那行换成 `"skip-cert-verify": true` 先用。
+
+- 踩过的坑
+  - 证书只写 CN 不带 SAN，Go 的 TLS 校验不认，握手直接失败。
+  - 客户端 `bandwidth.down` 不是越大越好：实测 100 mbps 最好，150 mbps 反而掉速。
+  - UDP 丢包高的线路上握手偶尔超时属正常，客户端自动重连即可；晚高峰丢包会明显变高、速度下降。
 
 ## Wine
 
